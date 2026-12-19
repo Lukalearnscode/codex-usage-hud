@@ -9,11 +9,16 @@ dependencies and runs in about a second.
 
 ## Start the server
 
-The Codex desktop app ships a headless server next to its UI:
+The Codex desktop app ships a CLI that can run the server. On current macOS
+builds, start it from the nested CLI bundle:
 
+```sh
+/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex app-server --stdio
 ```
-/Applications/ChatGPT.app/Contents/Resources/codex app-server --stdio
-```
+
+Older builds put the executable at
+`/Applications/ChatGPT.app/Contents/Resources/codex`. The HUD and the example
+script check the nested path first, then try the older path if needed.
 
 Start it as a child process. Talk to it over stdin and stdout in JSON Lines:
 one JSON object per line, with a newline (`0x0A`) at the end of each.
@@ -98,7 +103,7 @@ The server sends `account/rateLimits/updated` notifications. Treat one as a
 doorbell, not as data: when it arrives, send a fresh `account/rateLimits/read`
 instead of trusting what the notification carries.
 
-Add a slow fallback refresh as well — this project uses 60 seconds — plus a
+Add a slow fallback refresh as well — the HUD currently uses 20 seconds — plus a
 refresh when the machine wakes and when Codex comes back to the front.
 
 **Always time the request out.** The server can accept a request and never
@@ -121,5 +126,7 @@ possibility rather than a diagnosis.
 ## Version warning
 
 Everything on this page is internal to the Codex desktop app: the path, the
-method names, the field names. None of it is published API. It was verified
-against codex-cli 0.153.0 in September 2026 and can change in any release.
+method names, the field names. None of it is published API, and it can change
+in any release. The original read was tested with codex-cli 0.153.0 in
+September 2026. The nested path and rate-limit read were verified with
+codex-cli 0.178.0-alpha.5 in December 2026.

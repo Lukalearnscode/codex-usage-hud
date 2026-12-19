@@ -5,6 +5,17 @@ import XCTest
 @testable import CodexUsageHUDCore
 
 final class RateLimitCoreTests: XCTestCase {
+    func testResolvesAppServerExecutable() {
+        let current = AppServerExecutable.candidates[0]
+        let legacy = AppServerExecutable.candidates[1]
+        XCTAssertTrue(AppServerExecutable.resolve(override: nil, isExecutable: { $0 == current }) == current, "current nested CLI layout")
+        XCTAssertTrue(AppServerExecutable.resolve(override: nil, isExecutable: { $0 == legacy }) == legacy, "legacy CLI layout")
+        XCTAssertTrue(AppServerExecutable.resolve(override: nil, isExecutable: { _ in true }) == current, "prefer current CLI")
+        XCTAssertTrue(AppServerExecutable.resolve(override: nil, isExecutable: { _ in false }) == nil, "missing executable")
+        XCTAssertTrue(AppServerExecutable.resolve(override: "/test", isExecutable: { $0 == "/test" }) == "/test", "explicit override")
+        XCTAssertTrue(AppServerExecutable.resolve(override: "/test", isExecutable: { $0 == current }) == nil, "invalid override must not access real account")
+    }
+
     private let fetchedAt = Date(timeIntervalSince1970: 1_700_000_000)
 
     func testParsesPreferredCodexBucketAndBothWindows() throws {

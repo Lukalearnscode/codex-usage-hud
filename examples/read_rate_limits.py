@@ -7,17 +7,21 @@ over stdin/stdout. It already holds your session, so a client never touches
 
     python3 read_rate_limits.py
 
-Verified against codex-cli 0.153.0 (September 2026). The executable path,
-method names and field names are internal to the Codex app and can change with
-any release; this script fails loudly rather than guessing when they do.
+The bundled executable path, method names and fields are internal to Codex.
+For the tested builds, see docs/reading-rate-limits.md.
 """
 
 import json
+import os
+import select
 import subprocess
 import sys
 import time
 
-CODEX = "/Applications/ChatGPT.app/Contents/Resources/codex"
+CODEX_CANDIDATES = (
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex",
+    "/Applications/ChatGPT.app/Contents/Resources/codex",
+)
 TIMEOUT = 15.0
 
 # Window lengths, in minutes, as reported by windowDurationMins. Do not rely on
@@ -25,7 +29,16 @@ TIMEOUT = 15.0
 WINDOWS = {300: "5-hour", 10080: "weekly", 43200: "30-day"}  # 43200 is the free plan
 
 
-def read_rate_limits(executable=CODEX, timeout=TIMEOUT):
+def read_rate_limits(executable=None, timeout=TIMEOUT):
+    if executable is None:
+        executable = next(
+            (path for path in CODEX_CANDIDATES if os.path.isfile(path) and os.access(path, os.X_OK)),
+            None,
+        )
+        if executable is None:
+            raise FileNotFoundError(
+                "Codex CLI not found in the ChatGPT app bundle at /Applications/ChatGPT.app"
+            )
     proc = subprocess.Popen(
         [executable, "app-server", "--stdio"],
         stdin=subprocess.PIPE,
@@ -47,11 +60,20 @@ def read_rate_limits(executable=CODEX, timeout=TIMEOUT):
             "params": {"clientInfo": {"name": "read_rate_limits", "version": "1.0.0"}},
         })
 
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            line = proc.stdout.readline()
-            if not line:
-                raise RuntimeError("app server closed the stream")
+        deadline = time.monotonic() + timeout
+        pending = b""
+        while (remaining := deadline - time.monotonic()) > 0:
+            line, newline, rest = pending.partition(b"\n")
+            if not newline:
+                ready, _, _ = select.select([proc.stdout], [], [], remaining)
+                if not ready:
+                    break
+                chunk = os.read(proc.stdout.fileno(), 8192)
+                if not chunk:
+                    raise RuntimeError("app server closed the stream")
+                pending += chunk
+                continue
+            pending = rest
             try:
                 msg = json.loads(line)
             except json.JSONDecodeError:
@@ -80,10 +102,11 @@ def read_rate_limits(executable=CODEX, timeout=TIMEOUT):
             proc.wait(timeout=2)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait()
 
 
 def parse(result):
-    """Pull the two windows out of a rateLimits/read result."""
+    """Pull the available windows out of a rateLimits/read result."""
     # Prefer the per-limit bucket; fall back to the flat one on older builds.
     bucket = (result.get("rateLimitsByLimitId") or {}).get("codex")
     if bucket is None:

@@ -6,6 +6,7 @@ import CodexUsageHUDCore
 @main
 enum RateLimitCoreTests {
     static func main() {
+        testResolvesAppServerExecutable()
         testParsesPreferredCodexBucketAndBothWindows()
         testFallsBackToLegacyBucket()
         testParsesFreePlanSingleWindow()
@@ -17,7 +18,18 @@ enum RateLimitCoreTests {
         testEmptyStateWordingDoesNotAssertSignedOut()
         testCountdownRowsEndTogetherWithNoInnerGaps()
         testStaleWordingNamesTheReasonAndFitsTheColumn()
-        print("CodexUsageHUDCoreTests: 11 passed")
+        print("CodexUsageHUDCoreTests: 12 passed")
+    }
+
+    private static func testResolvesAppServerExecutable() {
+        let current = AppServerExecutable.candidates[0]
+        let legacy = AppServerExecutable.candidates[1]
+        check(AppServerExecutable.resolve(override: nil, isExecutable: { $0 == current }) == current, "current nested CLI layout")
+        check(AppServerExecutable.resolve(override: nil, isExecutable: { $0 == legacy }) == legacy, "legacy CLI layout")
+        check(AppServerExecutable.resolve(override: nil, isExecutable: { _ in true }) == current, "prefer current CLI")
+        check(AppServerExecutable.resolve(override: nil, isExecutable: { _ in false }) == nil, "missing executable")
+        check(AppServerExecutable.resolve(override: "/test", isExecutable: { $0 == "/test" }) == "/test", "explicit override")
+        check(AppServerExecutable.resolve(override: "/test", isExecutable: { $0 == current }) == nil, "invalid override must not access real account")
     }
 
     private static let fetchedAt = Date(timeIntervalSince1970: 1_700_000_000)

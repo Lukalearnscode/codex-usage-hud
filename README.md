@@ -28,8 +28,8 @@ On the free plan there is a single 30-day window instead, and the panel's
 second row shows the plan name. Resubscribe and both rows come back on the
 next read.
 
-It is about forty lines. If you are here to build your own thing, start by
-reading [that file](examples/read_rate_limits.py) — it is the whole trick.
+If you are here to build your own thing, start with
+[the example script](examples/read_rate_limits.py).
 
 ## Install
 
@@ -81,7 +81,11 @@ Fifteen of these, with how to reproduce each one.
 
 ## Before you rely on this
 
-Verified against **codex-cli 0.153.0, September 2026, macOS 15, Apple Silicon**.
+Originally verified with **codex-cli 0.153.0** on macOS 15 and Apple Silicon
+in September 2026. Rate-limit reads were rechecked with the bundled
+**codex-cli 0.178.0-alpha.5** on macOS 26.7.1 and Apple Silicon in December
+2026. The HUD and example script check the current bundle path first and
+fall back to the legacy path.
 
 The executable path and every field name involved are internal to the Codex
 app. None of it is a published API, and it can change in any release. So:
@@ -99,7 +103,7 @@ will block it.
 ## Tests
 
 ```bash
-swift run -c debug CodexUsageHUDCoreTests    # 11 assertions
+swift run -c debug CodexUsageHUDCoreTests    # 12 test cases
 ```
 
 `swift test` also exists, but on a Command Line Tools toolchain it compiles the

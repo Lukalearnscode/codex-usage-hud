@@ -3,11 +3,6 @@ import os
 import CodexUsageHUDCore
 
 final class AppServerClient: @unchecked Sendable {
-    // Overridable only so the stall-recovery path can be exercised against a
-    // stub that accepts requests and never answers them. Production always
-    // takes the default.
-    private let executablePath = ProcessInfo.processInfo
-        .environment["CODEX_HUD_APP_SERVER_PATH"] ?? "/Applications/ChatGPT.app/Contents/Resources/codex"
     private let logger = Logger(subsystem: "com.local.CodexUsageHUD", category: "app-server")
     private let retryDelays: [TimeInterval] = [1, 2, 4, 8, 16, 30]
 
@@ -107,7 +102,7 @@ final class AppServerClient: @unchecked Sendable {
         connectedAt = Date()
         notify(.connecting)
 
-        guard FileManager.default.isExecutableFile(atPath: executablePath) else {
+        guard let executablePath = AppServerExecutable.resolve() else {
             logger.error("Codex app-server executable is unavailable")
             notify(.unavailable)
             scheduleReconnect()
